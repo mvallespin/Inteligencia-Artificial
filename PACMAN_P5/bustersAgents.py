@@ -149,5 +149,44 @@ class GreedyBustersAgent(BustersAgent):
             [beliefs for i, beliefs in enumerate(self.ghostBeliefs)
              if livingGhosts[i+1]]
         "*** YOUR CODE HERE ***"
-        raiseNotDefined()
+
+        # Si no hay fantasmas vivos, no se hace nada
+        if not livingGhostPositionDistributions:
+            return Directions.STOP
+
+        # Encontrar la posición más probable de cada fantasma vivo
+        mostLikelyGhostPositions = []
+        for dist in livingGhostPositionDistributions:
+            mostLikelyGhostPositions.append(dist.argMax())
+
+        # Encontrar la posición del fantasma más cercano a Pacman
+        minDistToGhost = float('inf')
+        closestGhostPos = None
+        
+        for ghostPos in mostLikelyGhostPositions:
+            dist = self.distancer.getDistance(pacmanPosition, ghostPos)
+            if dist < minDistToGhost:
+                minDistToGhost = dist
+                closestGhostPos = ghostPos
+        
+        # Encontrar la acción que más nos acerque a ese fantasma
+        minDistToAction = float('inf')
+        bestAction = None
+        
+        # Iterar sobre las acciones legales 
+        for action in legal:
+            # Calcular a dónde nos moveríamos
+            successorPosition = Actions.getSuccessor(pacmanPosition, action)
+            
+            # Calcular la distancia desde esa nueva pos al fantasma
+            dist = self.distancer.getDistance(successorPosition, closestGhostPos)
+            
+            # Quedarnos con la acción que minimice la distancia
+            if dist < minDistToAction:
+                minDistToAction = dist
+                bestAction = action
+                
+        # Devolver la mejor acción
+        return bestAction
+    
         "*** END YOUR CODE HERE ***"

@@ -64,17 +64,19 @@ def constructBayesNet(gameState: hunters.GameState):
     # variableDomainsDict = ...
     variableDomainsDict = {}
 
-    pos_domain = list
+    pos_domain = [(x, y) for x in range(X_RANGE) for y in range(Y_RANGE)]
 
-    variableDomainsDict[GHOST0]  = [ ]
-    variableDomainsDict[PAC] = [ ]
-    variableDomainsDict[GHOST1]  = [ ]
+    variableDomainsDict[GHOST0]  = pos_domain
+    variableDomainsDict[PAC] = pos_domain
+    variableDomainsDict[GHOST1]  = pos_domain
 
-    obs_domain = list
-    variableDomainsDict[OBS0] = [ ]
-    variableDomainsDict[OBS1]  = [ ]   
+    max_true_dist = (X_RANGE - 1) + (Y_RANGE - 1)
+    max_obs_dist = max_true_dist + MAX_NOISE
 
-    raiseNotDefined()
+    obs_domain = list(range(max_obs_dist + 1))
+    variableDomainsDict[OBS0] = obs_domain
+    variableDomainsDict[OBS1]  = obs_domain   
+
     "*** END YOUR CODE HERE ***"
 
     net = bn.constructEmptyBayesNet(variables, edges, variableDomainsDict)
@@ -195,7 +197,29 @@ def inferenceByVariableEliminationWithCallTracking(callTrackingList=None):
             eliminationOrder = sorted(list(eliminationVariables))
 
         "*** YOUR CODE HERE ***"
-        raiseNotDefined()
+
+        # Para obtener todos los CPTs ya filtrados por la evidencia
+        currentFactorsList = bayesNet.getAllCPTsWithEvidence(evidenceDict)
+        
+        for elimVar in eliminationOrder:
+            
+            # Unir todos los factores que contienen elimVar
+            factorsNotJoined, joinedFactor = joinFactorsByVariable(currentFactorsList, elimVar)
+            
+            # Comprobamos el caso especial: si el factor unido solo tiene
+            # una variable no condicionada (que debe ser elimVar),
+            # al eliminarla daría un factor "vacío". En este caso, lo descartamos
+            if len(joinedFactor.unconditionedVariables()) > 1:
+                newFactor = eliminate(joinedFactor, elimVar)
+                currentFactorsList = factorsNotJoined + [newFactor]
+            else:
+                currentFactorsList = factorsNotJoined
+        
+        finalFactor = joinFactors(currentFactorsList)
+        
+        # Normalizamos para obtener P(Query | Evidence)
+        return normalize(finalFactor)
+    
         "*** END YOUR CODE HERE ***"
 
 
@@ -336,7 +360,15 @@ class DiscreteDistribution(dict):
         {}
         """
         "*** YOUR CODE HERE ***"
-        raiseNotDefined()
+        total = self.total()
+        
+        if total == 0.0:
+            return
+
+        # Dividir cada entrada por el total
+        for key in self.keys():
+            self[key] = self[key] / total
+
         "*** END YOUR CODE HERE ***"
 
     def sample(self):
@@ -361,7 +393,22 @@ class DiscreteDistribution(dict):
         0.0
         """
         "*** YOUR CODE HERE ***"
-        raiseNotDefined()
+
+        total = self.total()
+        
+        if total == 0.0:
+            return None
+            
+        # Elegir un punto aleatorio en el rango [0, total]
+        pick = random.uniform(0.0, total)
+        
+        current_sum = 0.0
+        for key, prob in self.items():
+            current_sum += prob
+            # Devolver la primera clave que cubre el punto aleatorio
+            if pick <= current_sum:
+                return key
+            
         "*** END YOUR CODE HERE ***"
 
 
@@ -436,7 +483,21 @@ class InferenceModule:
         Return the probability P(noisyDistance | pacmanPosition, ghostPosition).
         """
         "*** YOUR CODE HERE ***"
-        raiseNotDefined()
+        # Si el fantasma está en la cárcel
+        if ghostPosition == jailPosition:
+            return 1.0 if noisyDistance is None else 0.0
+        
+        # Si la observación es None (no hay lectura), pero el fantasma
+        # NO está en la cárcel, la probabilidad es 0
+        if noisyDistance is None:
+            return 0.0
+
+        # Si la observación es un número y el fantasma no está en la cárcel:
+        # Calculamos la distancia real
+        trueDistance = manhattanDistance(pacmanPosition, ghostPosition)
+        
+        # Devolvemos la prob del modelo del sensor f
+        return busters.getObservationProbability(noisyDistance, trueDistance)
         "*** END YOUR CODE HERE ***"
 
     def setGhostPosition(self, gameState, ghostPosition, index):
@@ -549,7 +610,19 @@ class ExactInference(InferenceModule):
         position is known.
         """
         "*** YOUR CODE HERE ***"
-        raiseNotDefined()
+
+        pacmanPosition = gameState.getPacmanPosition()
+        jailPosition = self.getJailPosition()
+
+        # Iterar sobre todas las posiciones posibles (incluida la cárcel)
+        for pos in self.allPositions:
+            
+            # Obtener la probabilidad de la observación P(Obs|Pos)
+            obs_prob = self.getObservationProb(observation, pacmanPosition, pos, jailPosition)
+            
+            # Actualizar la creencia P(Pos) *= P(Obs|Pos)
+            self.beliefs[pos] *= obs_prob
+            
         "*** END YOUR CODE HERE ***"
         self.beliefs.normalize()
 
